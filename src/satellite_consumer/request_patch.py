@@ -1,12 +1,12 @@
 """Patch for eumdac's _request function to make arguments configurable.
 
-This patch is required as the eumdac API (as of v3.1.1) does not allow the request call to be
+This patch is required as the eumdac API (as of v4.0.0) does not allow the request call to be
 configured by the user. This works around the limitation.
 """
 
 import logging
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, cast
 
 import requests
 from eumdac.logging import logger
@@ -34,7 +34,7 @@ def construct_patched_request_function(
     ) -> requests.Response:
         """Patch the `eumdac.request._request()` function to add timeout and remove verbose logs.
 
-        This was forked from eumdac v3.1.1.
+        This was forked from eumdac v4.0.0.
 
         Args:
             method: HTTP request method to use in the request.
@@ -73,18 +73,20 @@ def construct_patched_request_function(
             while True:
                 if hasattr(session, method):
                     logger.debug(_pretty_print(method, url, kwargs))
-                    response = getattr(session, method.lower())(url, **kwargs)
+                    response = cast(
+                        "requests.Response", getattr(session, method.lower())(url, **kwargs)
+                    )
                     if _should_retry(response):
                         continue
                 else:
                     raise RequestError(f"Operation not supported: {method}")
                 break
+        except requests.exceptions.RequestException as e:
+            raise RequestError(
+                f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}: {e}"
+            ) from e
         except (ValueError, KeyError, TypeError) as e:
-            logger.error(f"Received unexpected response: {e}")
-        except requests.exceptions.RetryError:
-            raise RequestError(  # noqa: B904
-                f"Maximum retries ({max_retries}) reached for {method.capitalize()} {url}"
-            )
+            raise RequestError(f"Unexpected response for {method.capitalize()} {url}: {e}") from e
 
         return response
 
