@@ -160,3 +160,8 @@ theme = "classic"
 privacy = [
     "HIDDEN:**.test_*",
 ]
+
+# ty (used by the shared CI) flags these in legacy code; mypy is the source of truth here
+[tool.ty.rules]
+possibly-missing-submodule = "ignore"
+unused-type-ignore-comment = "ignore"
